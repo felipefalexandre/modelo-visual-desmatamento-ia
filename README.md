@@ -11,23 +11,6 @@ A proposta é mostrar a IA como **aliada da projeção**: você olha o históric
 
 Tudo acontece em um único quadrado 3D. O cenário é **100% ilustrativo**: não usa mapa real, números reais, bases externas nem dados do pipeline.
 
-## Como abrir
-
-Abra `index.html` no navegador:
-
-```text
-file:///C:/Users/FerreiraF1/Documents/Modelo_Visual_Linha_de_Base/index.html
-```
-
-Mantenha os quatro arquivos juntos na mesma pasta:
-
-- `index.html`
-- `app.js`
-- `three.min.js`
-- `OrbitControls.js`
-
-Funciona offline, sem servidor e sem instalação. É preciso WebGL habilitado (Chrome, Edge ou Firefox).
-
 ## Como usar
 
 - **Girar:** arraste com o mouse ou o dedo.
@@ -84,45 +67,6 @@ Criado por **Felipe Ferreira**:
 - LinkedIn: [linkedin.com/in/felipe-ferreira-2240631b6](https://www.linkedin.com/in/felipe-ferreira-2240631b6/)
 
 Conteúdo e código gerados com apoio de IA; revise antes de usar.
-
-## Publicar no GitHub Pages
-
-O projeto é estático e não precisa de build. A forma mais simples é publicar direto da branch `main`, na raiz do repositório.
-
-1. Crie um repositório público chamado `modelo-visual-desmatamento-ia` em [github.com/new](https://github.com/new).
-2. Na pasta do projeto, envie os arquivos.
-
-Se o repositório local já estiver inicializado, como neste projeto, basta conferir o remote e fazer o push:
-
-```bash
-git remote set-url origin https://github.com/felipefalexandre/modelo-visual-desmatamento-ia.git
-git push -u origin main
-```
-
-Se estiver começando do zero:
-
-```bash
-git init -b main
-git add .
-git commit -m "Publica explicação visual sobre projeção de desmatamento com IA"
-git remote add origin https://github.com/felipefalexandre/modelo-visual-desmatamento-ia.git
-git push -u origin main
-```
-
-3. No GitHub, abra **Settings → Pages**.
-4. Em **Source**, selecione **Deploy from a branch**.
-5. Escolha a branch `main` e a pasta `/ (root)`.
-6. Salve e aguarde alguns instantes.
-
-O endereço público ficará:
-
-```text
-https://felipefalexandre.github.io/modelo-visual-desmatamento-ia/
-```
-
-O arquivo `.nojekyll` já está incluído para o GitHub Pages servir os arquivos diretamente, sem processamento do Jekyll.
-
-Se você usar outro nome de repositório, troque apenas o final da URL. Também é possível publicar em uma pasta `docs/`, selecionando `/docs` como pasta de publicação.
 
 ## Observação
 
