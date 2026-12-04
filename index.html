@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Como a IA projeta o desmatamento</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307110c'/%3E%3Cpath d='M32 7 18 29h9l-7 12h10v13h4V41h10l-7-12h9z' fill='%2334d399'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#050a08;
+    --panel:rgba(12,24,19,.74);
+    --line:rgba(148,163,184,.15);
+    --line-strong:rgba(148,163,184,.28);
+    --text:#e8f1ec;
+    --muted:#9db0a7;
+    --emerald:#34d399;
+    --amber:#fbbf24;
+    --orange:#fb923c;
+    --red:#f87171;
+    --sky:#38bdf8;
+    --radius:24px;
+    --mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{min-height:100%}
+  body{
+    margin:0;
+    min-height:100dvh;
+    background:
+      radial-gradient(1200px 720px at 72% -12%, rgba(16,185,129,.13), transparent 60%),
+      radial-gradient(900px 620px at 8% 112%, rgba(251,191,36,.075), transparent 62%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background-image:
+      linear-gradient(rgba(148,163,184,.032) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.032) 1px, transparent 1px);
+    background-size:48px 48px;
+    mask-image:radial-gradient(circle at 50% 38%, #000 0%, transparent 74%);
+    -webkit-mask-image:radial-gradient(circle at 50% 38%, #000 0%, transparent 74%);
+  }
+  button{font:inherit}
+  [hidden]{display:none !important}
+
+  .app{position:relative;z-index:1;min-height:100dvh;display:flex;flex-direction:column}
+
+  /* top bar */
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    display:flex;align-items:center;gap:22px;
+    padding:14px clamp(14px,3vw,38px);
+    border-bottom:1px solid var(--line);
+    background:rgba(5,10,8,.72);
+    backdrop-filter:blur(16px);
+    -webkit-backdrop-filter:blur(16px);
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand-mark{
+    width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:13px;
+    color:var(--emerald);border:1px solid rgba(52,211,153,.3);
+    background:linear-gradient(180deg,rgba(16,185,129,.16),rgba(16,185,129,.04));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.35);
+  }
+  .brand-mark svg{width:26px;height:26px}
+  .brand h1{margin:0;font-size:clamp(1rem,1.4vw,1.22rem);font-weight:750;letter-spacing:-.025em;line-height:1.15}
+  .brand p{margin:3px 0 0;font-size:.74rem;color:var(--muted);letter-spacing:.01em}
+  .steps{display:flex;align-items:center;gap:5px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+  .steps::-webkit-scrollbar{display:none}
+  .step-pill{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 11px 7px 7px;
+    border:1px solid transparent;border-radius:999px;background:transparent;color:var(--muted);
+    cursor:pointer;white-space:nowrap;font-size:.76rem;font-weight:600;letter-spacing:.005em;
+    transition:background .18s ease,border-color .18s ease,color .18s ease;
+  }
+  .step-pill span{
+    width:23px;height:23px;display:grid;place-items:center;border-radius:50%;
+    background:rgba(148,163,184,.11);font-family:var(--mono);font-size:.68rem;color:#cbd5e1;
+    transition:background .18s ease,color .18s ease;
+  }
+  .step-pill:hover{color:#e2e8f0;background:rgba(148,163,184,.06)}
+  .step-pill.is-active{color:#d1fae5;border-color:rgba(52,211,153,.32);background:rgba(16,185,129,.12)}
+  .step-pill.is-active span{background:var(--emerald);color:#04110b}
+  .step-pill.is-done span{background:rgba(52,211,153,.18);color:#6ee7b7}
+  .fullscreen-btn{
+    flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:11px;
+    border:1px solid var(--line);background:rgba(15,30,24,.6);color:var(--muted);cursor:pointer;
+    transition:color .18s ease,border-color .18s ease,background .18s ease;
+  }
+  .fullscreen-btn:hover{color:var(--text);border-color:var(--line-strong);background:rgba(20,40,32,.8)}
+  .fullscreen-btn svg{width:17px;height:17px}
+
+  /* layout */
+  .layout{
+    width:min(1420px,100%);margin:0 auto;padding:clamp(18px,3vw,38px);
+    display:grid;grid-template-columns:minmax(290px,370px) minmax(0,1fr);
+    gap:clamp(20px,3vw,46px);align-items:start;flex:1;
+  }
+
+  /* story */
+  .story{
+    position:sticky;top:88px;padding:26px;border:1px solid var(--line);border-radius:var(--radius);
+    background:linear-gradient(180deg,rgba(15,30,24,.9),rgba(8,17,13,.9));
+    box-shadow:0 24px 70px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.035);
+    overflow:auto;max-height:calc(100dvh - 100px);scrollbar-width:thin;
+  }
+  .story::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--emerald),rgba(52,211,153,0))}
+  .story-num{font-family:var(--mono);font-size:2.9rem;font-weight:700;line-height:1;letter-spacing:-.05em;color:rgba(52,211,153,.24)}
+  .story-kicker{margin-top:8px;font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--emerald)}
+  .story h2{margin:8px 0 13px;font-size:clamp(1.42rem,2.2vw,1.95rem);line-height:1.12;letter-spacing:-.035em;font-weight:780}
+  .story p{margin:0;font-size:.93rem;line-height:1.62;color:#c6d4cd}
+  .story-hint{
+    margin-top:14px !important;padding:9px 12px;border-radius:10px;
+    background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.13);
+    font-size:.78rem !important;line-height:1.45 !important;color:#a7c4b7 !important;
+  }
+  .disclaimer{
+    margin-top:12px;padding:11px 12px;border-radius:10px;
+    border:1px solid rgba(251,191,36,.28);background:rgba(251,191,36,.07);
+    font-size:.76rem;line-height:1.45;color:#f0d9a4;
+  }
+  .disclaimer strong{color:#fcd34d}
+  .side-options{
+    margin-top:14px;padding:11px;border-radius:12px;
+    border:1px solid rgba(148,163,184,.16);background:rgba(8,17,13,.55);
+  }
+  .side-options-label{display:block;margin-bottom:8px;font-size:.62rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+  .side-options-btns{display:flex;flex-wrap:wrap;gap:6px}
+  .side-options .pill-btn{flex:1 1 auto;justify-content:center;background:rgba(15,30,24,.7);border-color:rgba(148,163,184,.14)}
+  .story-actions{display:flex;gap:9px;margin-top:22px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 15px;border-radius:11px;
+    border:1px solid var(--line);background:rgba(20,38,31,.7);color:var(--text);font-size:.8rem;font-weight:700;
+    cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,opacity .18s ease;
+  }
+  .btn:hover:not(:disabled){background:rgba(27,48,39,.9);border-color:var(--line-strong)}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn-primary{
+    border-color:rgba(52,211,153,.42);background:linear-gradient(180deg,rgba(16,185,129,.9),rgba(5,150,105,.9));
+    color:#03130c;box-shadow:0 8px 24px rgba(16,185,129,.18),inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .btn-primary:hover:not(:disabled){background:linear-gradient(180deg,#34d399,#10b981)}
+  .closing{margin-top:14px;padding:11px 12px;border-radius:12px;border:1px solid rgba(52,211,153,.28);background:rgba(16,185,129,.09)}
+  .closing-label{display:block;margin-bottom:4px;font-size:.64rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--emerald)}
+  .closing p{font-size:.8rem !important;line-height:1.45 !important;color:#b9d8c8 !important}
+  .use-list{margin:7px 0 0;padding-left:15px;display:flex;flex-direction:column;gap:5px}
+  .use-list li{font-size:.75rem;line-height:1.42;color:#b9d8c8}
+  .use-list strong{color:#d1fae5}
+
+  /* stage */
+  .stage{display:flex;flex-direction:column;align-items:center;min-width:0}
+  .scene-wrap{
+    position:relative;width:min(100%,820px);
+    aspect-ratio:1;border-radius:28px;overflow:hidden;border:1px solid var(--line-strong);background:#07110c;
+    box-shadow:0 34px 100px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.02),inset 0 0 80px rgba(0,0,0,.35);
+    isolation:isolate;
+  }
+  #scene{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  #scene:active{cursor:grabbing}
+  .scene-wrap::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 90px rgba(0,0,0,.55);border-radius:inherit;z-index:3;
+  }
+  .scene-tag{
+    position:absolute;top:14px;left:14px;z-index:6;padding:7px 12px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.12);background:rgba(5,10,8,.68);color:#e8f1ec;
+    font-family:var(--mono);font-size:.76rem;font-weight:600;letter-spacing:.015em;
+    backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+  }
+  .orbit-hint{
+    position:absolute;left:14px;bottom:12px;z-index:4;pointer-events:none;
+    padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.08);
+    background:rgba(5,10,8,.5);color:rgba(226,240,255,.55);font-size:.64rem;letter-spacing:.01em;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  }
+  .hero-action{
+    position:absolute;left:50%;top:50%;z-index:7;transform:translate(-50%,-50%);
+    display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:999px;
+    border:1px solid rgba(167,243,208,.55);background:linear-gradient(180deg,#34d399,#059669);
+    color:#02110a;font-size:clamp(.84rem,1.4vw,1rem);font-weight:850;letter-spacing:-.01em;
+    cursor:pointer;box-shadow:0 16px 50px rgba(16,185,129,.34),0 2px 0 rgba(255,255,255,.18) inset,0 -2px 0 rgba(0,0,0,.18) inset;
+    transition:transform .18s ease,box-shadow .18s ease,opacity .2s ease;white-space:nowrap;
+  }
+  .hero-action:hover{transform:translate(-50%,-50%) scale(1.035);box-shadow:0 20px 60px rgba(16,185,129,.42),0 2px 0 rgba(255,255,255,.22) inset}
+  .hero-action:active{transform:translate(-50%,-50%) scale(.99)}
+  .hero-action.is-hidden{opacity:0;pointer-events:none;transform:translate(-50%,-50%) scale(.94)}
+  .hero-action .hero-icon{font-size:1.05em;line-height:1}
+
+  .scene-fallback{
+    position:absolute;inset:0;z-index:20;display:grid;place-items:center;text-align:center;
+    padding:28px;background:rgba(5,10,8,.92);color:var(--muted);font-size:.9rem;line-height:1.6;
+  }
+  .scene-fallback strong{display:block;color:var(--text);font-size:1.05rem;margin-bottom:6px}
+
+  .legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 17px;min-height:26px;margin-top:14px;font-size:.73rem;color:var(--muted)}
+  .legend-item{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+  .legend-swatch{width:13px;height:13px;border-radius:4px;flex:none;border:1px solid rgba(255,255,255,.08)}
+  .legend-line{width:20px;height:3px;border-radius:999px;flex:none}
+  .legend-gradient{width:88px;height:8px;border-radius:999px;flex:none;background:linear-gradient(90deg,#34d399,#fbbf24,#f97316,#ef4444);border:1px solid rgba(255,255,255,.12)}
+  .legend-note{font-size:.68rem;color:rgba(157,176,167,.85)}
+
+  .controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:9px;width:min(100%,720px);margin-top:15px}
+  .control-group{display:flex;align-items:center;gap:8px;padding:5px;border-radius:14px;border:1px solid var(--line);background:rgba(12,24,19,.62)}
+  .future-bar{
+    width:min(100%,720px);justify-content:center;flex-wrap:wrap;
+    margin-bottom:12px;background:rgba(12,24,19,.82);
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+  }
+  .pill-btn{
+    display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;border:1px solid transparent;
+    background:transparent;color:#cbd5e1;font-size:.78rem;font-weight:650;cursor:pointer;
+    transition:background .16s ease,border-color .16s ease,color .16s ease;white-space:nowrap;
+  }
+  .pill-btn:hover{background:rgba(148,163,184,.08);color:#f1f5f9}
+  .pill-btn svg{width:15px;height:15px;flex:none}
+  .pill-btn[data-layer="road"].is-active{border-color:rgba(56,189,248,.5);background:rgba(56,189,248,.12);color:#bae6fd}
+  .pill-btn[data-layer="agri"].is-active{border-color:rgba(250,204,21,.48);background:rgba(250,204,21,.11);color:#fef08a}
+  .pill-btn[data-layer="urban"].is-active{border-color:rgba(251,146,60,.52);background:rgba(251,146,60,.12);color:#fed7aa}
+  .pill-btn:disabled{opacity:.4;cursor:not-allowed}
+  .play-btn{
+    width:36px;height:36px;display:grid;place-items:center;border-radius:10px;
+    border:1px solid rgba(52,211,153,.3);background:rgba(16,185,129,.13);color:#6ee7b7;cursor:pointer;
+    transition:background .16s ease,color .16s ease,transform .16s ease;
+  }
+  .play-btn:hover{background:rgba(16,185,129,.24);color:#d1fae5}
+  .play-btn:active{transform:scale(.95)}
+  .play-btn svg{width:14px;height:14px}
+  .year{min-width:46px;text-align:center;font-family:var(--mono);font-size:.8rem;font-weight:650;color:#d1fae5}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;width:190px;height:6px;border-radius:999px;
+    background:linear-gradient(90deg,rgba(52,211,153,.65),rgba(251,191,36,.55));outline:none;cursor:pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:17px;height:17px;border-radius:50%;
+    background:#f8fafc;border:3px solid #059669;box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:#f8fafc;border:3px solid #059669;box-shadow:0 2px 8px rgba(0,0,0,.45);
+  }
+  .transition-group{display:flex;align-items:center;gap:8px;padding:0 4px;font-size:.68rem;color:var(--muted);white-space:nowrap}
+  #transitionRange{
+    width:130px;
+    background:linear-gradient(90deg,rgba(120,83,50,.8),rgba(251,146,60,.9));
+  }
+  #transitionRange::-webkit-slider-thumb{border-color:#fb923c}
+  #transitionRange::-moz-range-thumb{border-color:#fb923c}
+  .reset-btn{
+    width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);
+    background:rgba(15,30,24,.6);color:var(--muted);cursor:pointer;
+    transition:color .16s ease,border-color .16s ease,background .16s ease;
+  }
+  .reset-btn:hover{color:var(--text);border-color:var(--line-strong);background:rgba(20,40,32,.8)}
+  .reset-btn svg{width:15px;height:15px}
+
+  .footer{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;padding:18px 16px 22px;border-top:1px solid var(--line);color:var(--muted);font-size:.72rem;letter-spacing:.01em}
+  .footer .dot{opacity:.45}
+  .author-link{display:inline-flex;align-items:center;gap:6px;color:#6ee7b7;text-decoration:none;font-weight:650}
+  .author-link:hover{color:#a7f3d0;text-decoration:underline}
+  .author-link svg{width:14px;height:14px;fill:currentColor}
+
+  @media (max-width:1080px){
+    .layout{grid-template-columns:1fr;gap:22px}
+    .stage{order:1}
+    .story{order:2;position:static;max-height:none;overflow:visible}
+    .topbar{flex-wrap:wrap;gap:12px}
+    .steps{order:3;width:100%;margin-left:0;padding-bottom:2px}
+    .brand{margin-right:auto}
+    .fullscreen-btn{margin-left:0}
+  }
+  @media (max-width:640px){
+    .topbar{
+      display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;
+      grid-template-areas:"brand github linkedin full" "steps steps steps steps";
+      gap:9px 8px;padding:12px 14px;
+    }
+    .brand{grid-area:brand}
+    .steps{grid-area:steps}
+    .topbar > a.github-link{grid-area:github;margin-left:0}
+    .topbar > a.linkedin-link{grid-area:linkedin;margin-left:0}
+    #fullscreenBtn{grid-area:full;margin-left:0}
+    .fullscreen-btn{width:34px;height:34px;border-radius:10px}
+    .brand-mark{width:36px;height:36px;border-radius:11px}
+    .brand p{display:none}
+    .step-pill{padding:6px 9px 6px 6px;font-size:.69rem}
+    .step-pill span{width:19px;height:19px;font-size:.6rem}
+    .layout{padding:14px 12px 20px}
+    .scene-wrap{border-radius:20px}
+    .scene-tag{top:10px;left:10px;font-size:.7rem;padding:6px 10px}
+    .orbit-hint{left:10px;bottom:8px;font-size:.58rem}
+    .story{padding:19px;border-radius:20px}
+    .story-num{font-size:2.2rem}
+    .story p{font-size:.88rem}
+    .side-options{padding:10px}
+    .side-options .pill-btn{flex:1 1 calc(50% - 6px);padding:9px 8px;font-size:.75rem}
+    .controls{gap:7px}
+    .control-group{padding:4px;max-width:100%}
+    .future-bar{width:100%;padding:6px;margin-bottom:10px;gap:6px}
+    .future-bar .pill-btn{padding:7px 8px;font-size:.69rem}
+    .future-bar .transition-group{gap:4px;font-size:.6rem}
+    #futureControls{justify-content:center}
+    input[type="range"]{width:132px}
+    #transitionRange{width:84px}
+    .transition-group{gap:5px;font-size:.62rem}
+    .pill-btn{padding:7px 9px;font-size:.72rem}
+    .legend{font-size:.68rem;gap:7px 12px}
+    .hero-action{padding:12px 18px}
+    .footer{font-size:.66rem}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{scroll-behavior:auto !important}
+    .hero-action,.step-pill,.btn,.pill-btn,.play-btn,.reset-btn,.fullscreen-btn{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="26" height="26" rx="7"/>
+          <path d="M8 22 L14 14 L19 18 L24 9"/>
+          <circle cx="24" cy="9" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Como a IA projeta o desmatamento</h1>
+        <p>Uma história visual sobre ensinar a IA a projetar o futuro</p>
+      </div>
+    </div>
+
+    <nav class="steps" aria-label="Etapas da história">
+      <button class="step-pill is-active" data-step="1" type="button"><span>1</span>Floresta</button>
+      <button class="step-pill" data-step="2" type="button"><span>2</span>Pistas</button>
+      <button class="step-pill" data-step="3" type="button"><span>3</span>Risco</button>
+      <button class="step-pill" data-step="4" type="button"><span>4</span>Futuro</button>
+    </nav>
+
+    <a class="fullscreen-btn github-link" href="https://github.com/felipefalexandre" target="_blank" rel="noopener noreferrer" aria-label="GitHub de Felipe Ferreira" title="GitHub de Felipe Ferreira">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.2-1.7-1.2-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5.2-1.3-5.2-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.2 5.7.4.3.8 1 .8 2.1v3.1c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .7Z"/>
+      </svg>
+    </a>
+    <a class="fullscreen-btn linkedin-link" href="https://www.linkedin.com/in/felipe-ferreira-2240631b6/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn de Felipe Ferreira" title="LinkedIn de Felipe Ferreira">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/>
+      </svg>
+    </a>
+    <button class="fullscreen-btn" id="fullscreenBtn" type="button" aria-label="Tela cheia" title="Tela cheia">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>
+      </svg>
+    </button>
+  </header>
+
+  <main class="layout">
+    <aside class="story" aria-live="polite">
+      <div class="story-num" id="storyNum">01</div>
+      <div class="story-kicker" id="storyKicker">O passado</div>
+      <h2 id="storyTitle">Onde a floresta foi perdida?</h2>
+      <p id="storyText">Durante 25 anos, acompanhamos o que aconteceu neste território. As manchas marrons são áreas que deixaram de ser floresta.</p>
+      <p class="story-hint" id="storyHint">Arraste a linha do tempo ou toque em “Ver o passado”.</p>
+
+      <div class="side-options" id="layerControls" hidden>
+        <span class="side-options-label">Pistas do cenário</span>
+        <div class="side-options-btns">
+          <button class="pill-btn" data-layer="road" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+              <path d="M7 21 10 3M17 21 14 3M9 14h1M13 8h1M8 18h1M14 12h1"/>
+            </svg>
+            Rodovia
+          </button>
+          <button class="pill-btn" data-layer="agri" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 21V8M12 8c-3 0-4.2-2-4.2-4.2 3 0 4.2 2 4.2 4.2Zm0 0c3 0 4.2-2 4.2-4.2-3 0-4.2 2-4.2 4.2Zm0 5.5c-3 0-4.2-2-4.2-4.2 3 0 4.2 2 4.2 4.2Zm0 0c3 0 4.2-2 4.2-4.2-3 0-4.2 2-4.2 4.2Z"/>
+            </svg>
+            Agricultura
+          </button>
+          <button class="pill-btn" data-layer="urban" type="button" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 21h18M5 21V9l5-3 5 3v12M15 21V12l4-2 4 2v9M8 11h.01M8 14h.01M8 17h.01M18 14h.01M18 17h.01"/>
+            </svg>
+            Urbanização
+          </button>
+        </div>
+      </div>
+
+      <div class="disclaimer" id="disclaimer" hidden>
+        <strong>Risco não é destino.</strong> Mostramos onde o risco é mais alto, não onde o desmatamento vai acontecer.
+      </div>
+
+      <div class="story-actions">
+        <button class="btn" id="prevBtn" type="button" disabled>← Voltar</button>
+        <button class="btn btn-primary" id="nextBtn" type="button">Próximo →</button>
+      </div>
+
+      <div class="closing" id="closing" hidden>
+        <span class="closing-label">Onde isso pode ser usado</span>
+        <ul class="use-list">
+          <li><strong>Fiscalização:</strong> equipes, drones, áreas protegidas e prevenção de incêndios.</li>
+          <li><strong>Cadeias de suprimentos e ESG:</strong> compliance (EUDR), fornecedores e crédito rural.</li>
+          <li><strong>Carbono e finanças verdes:</strong> linha de base REDD+, PSA e impacto.</li>
+          <li><strong>Planejamento territorial:</strong> AIA (efeito espinha de peixe) e ZEE.</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="stage" aria-label="Cenário interativo em 3D">
+      <div class="control-group future-bar" id="futureControls" hidden>
+        <button class="pill-btn" id="futurePlay" type="button">▶ Ver o futuro</button>
+        <div class="transition-group">
+          <span>Passado</span>
+          <input id="transitionRange" type="range" min="0" max="1" step="0.01" value="0" aria-label="Transição entre passado e futuro">
+          <span>Futuro</span>
+        </div>
+        <button class="pill-btn" id="changeLayersBtn" type="button">Mudar pistas</button>
+      </div>
+
+      <div class="scene-wrap" id="sceneWrap">
+        <canvas id="scene" role="img" aria-label="Território 3D ilustrativo com floresta, relevo e desmatamento."></canvas>
+        <div class="scene-tag" id="sceneTag">2000</div>
+        <div class="orbit-hint">arraste para girar · role para aproximar</div>
+        <button class="hero-action" id="heroAction" type="button">
+          <span class="hero-icon" id="heroIcon">▶</span>
+          <span id="heroLabel">Ver o passado</span>
+        </button>
+        <div class="scene-fallback" id="sceneFallback" hidden>
+          <div>
+            <strong>Não foi possível carregar a cena 3D.</strong>
+            Abra no Chrome, Edge ou Firefox com WebGL habilitado.
+          </div>
+        </div>
+      </div>
+
+      <div class="legend" id="legend" aria-label="Legenda"></div>
+
+      <div class="controls">
+        <div class="control-group" id="historyControls">
+          <button class="play-btn" id="historyPlay" type="button" aria-label="Reproduzir o passado">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <input id="yearRange" type="range" min="2000" max="2024" value="2000" step="1" aria-label="Ano do histórico">
+          <span class="year" id="yearLabel">2000</span>
+        </div>
+
+        <button class="reset-btn" id="resetBtn" type="button" aria-label="Reiniciar a história" title="Reiniciar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Cenário 100% ilustrativo · nenhum dado real</span>
+    <span class="dot">·</span>
+    <span>A lógica de treino de modelos para simular risco de desmatamento</span>
+    <span class="dot">·</span>
+    <a class="author-link" href="https://github.com/felipefalexandre" target="_blank" rel="noopener noreferrer" title="GitHub de Felipe Ferreira">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.2-1.7-1.2-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 1.7 2.6 1.2 3.2.9.1-.7.4-1.2.7-1.5-2.5-.3-5.2-1.3-5.2-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.2 5.7.4.3.8 1 .8 2.1v3.1c0 .3.2.7.8.6A11.3 11.3 0 0 0 12 .7Z"/></svg>
+      Felipe Ferreira
+    </a>
+    <span class="dot">·</span>
+    <a class="author-link" href="https://www.linkedin.com/in/felipe-ferreira-2240631b6/" target="_blank" rel="noopener noreferrer" title="LinkedIn de Felipe Ferreira">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0Z"/></svg>
+      LinkedIn
+    </a>
+    <span class="dot">·</span>
+    <span>Conteúdo gerado com apoio de IA</span>
+  </footer>
+</div>
+
+<script src="three.min.js"></script>
+<script src="OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
